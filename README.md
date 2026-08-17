@@ -130,6 +130,17 @@ Sources:
   python eval_retrieval_gate.py
   ```
 
+- **Retrieval ranking is measured too, not just the abstain decision.**
+  `eval_retrieval_recall.py` checks a different question: when the
+  correct document exists in the corpus, does it actually rank near the
+  top of search results? It sweeps a few chunk_size/overlap configs and
+  reports recall@1/2/4 and MRR per config - a real answer to the
+  chunk-size/overlap tradeoff called out below, not just a guess.
+
+  ```bash
+  python eval_retrieval_recall.py
+  ```
+
 ## Testing
 
 ```bash
@@ -154,20 +165,17 @@ pytest -v        # tests
 - CPU inference on a small quantized model is not fast - expect several
   seconds per answer, not instant.
 - Retrieval quality depends entirely on chunk size/overlap and the
-  embedding model's fit for your documents' domain. The
-  answerable/unanswerable classification gate is evaluated
-  (`eval_retrieval_gate.py`); ranking quality of the retrieved chunks
-  themselves - recall@k against a labelled Q&A set - is not yet (see
-  Roadmap).
+  embedding model's fit for your documents' domain - measured for the
+  small sample corpus this ships with (`eval_retrieval_recall.py`), but
+  not re-validated against your own documents, which may behave
+  differently at a larger scale or a more ambiguous/overlapping topic
+  mix.
 - Non-recursive folder scanning - subfolders aren't indexed.
 - PDF text extraction (`pypdf`) doesn't handle scanned/image-only PDFs -
   no OCR step.
 
 ## Roadmap
 
-- Retrieval-ranking eval: a hand-labelled set of Q&A pairs against a
-  test document set, measuring recall@k for the chunks actually
-  retrieved - distinct from `eval_retrieval_gate.py`, which measures
-  the answerable/unanswerable abstain decision, not ranking quality.
 - Re-ranking retrieved chunks before generation.
 - Recursive folder scanning.
+- OCR step for scanned/image-only PDFs.
