@@ -109,7 +109,9 @@ from source, which can take 10-15 minutes the very first time). With no
 `--docs` argument, it indexes the `docs\` folder in this project - drop
 your files there and double-click again. To launch it from the Desktop
 or Start Menu, make a shortcut pointing at `run.bat` with "Start in" set
-to this folder.
+to this folder. `local-rag.ico` is a matching icon if you want to set
+one on that shortcut (right-click the shortcut -> Properties -> Change
+Icon).
 
 - Indexes every `.txt`/`.md`/`.pdf` file in that folder, including
   subfolders (hidden folders like `.git`/`.venv` are skipped)
