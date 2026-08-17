@@ -37,27 +37,23 @@ def _get_llm(model_path: Path = DEFAULT_MODEL_PATH, n_ctx: int = DEFAULT_CONTEXT
     return _llm
 
 
-PROMPT_TEMPLATE = """You are answering questions using ONLY the context below. \
-If the answer isn't in the context, say you don't know rather than guessing.
-
-Context:
-{context}
-
-Question: {question}
-
-Answer:"""
+SYSTEM_PROMPT = (
+    "You are answering questions using ONLY the context the user provides. "
+    "If the answer isn't in the context, say you don't know rather than "
+    "guessing. Answer concisely - a sentence or two is usually enough."
+)
 
 
-def build_prompt(question: str, context_chunks: list[dict]) -> str:
+def build_user_message(question: str, context_chunks: list[dict]) -> str:
     """
-    Build the prompt sent to the LLM, with each context chunk labelled
-    by its source so the model's answer can be checked against a
-    specific document rather than trusted blind.
+    Build the user-turn message sent to the LLM, with each context chunk
+    labelled by its source so the model's answer can be checked against
+    a specific document rather than trusted blind.
     """
     context = "\n\n".join(
         f"[{i + 1}] (from {c['source']})\n{c['text']}" for i, c in enumerate(context_chunks)
     )
-    return PROMPT_TEMPLATE.format(context=context, question=question)
+    return f"Context:\n{context}\n\nQuestion: {question}"
 
 
 def generate_answer(
@@ -70,8 +66,20 @@ def generate_answer(
     Generate an answer grounded in context_chunks (as returned by
     retrieve.VectorIndex.search). Raises ModelNotFoundError if the GGUF
     file isn't present yet.
+
+    Uses create_chat_completion (not raw text completion) so the model's
+    own chat template - embedded in the GGUF - controls turn formatting
+    and end-of-turn signalling. A raw completion prompt on an instruct-
+    tuned model has no reliable stopping point and tends to ramble past
+    a complete answer instead of stopping cleanly.
     """
     llm = _get_llm(model_path)
-    prompt = build_prompt(question, context_chunks)
-    result = llm(prompt, max_tokens=max_tokens, stop=["Question:"])
-    return result["choices"][0]["text"].strip()
+    user_message = build_user_message(question, context_chunks)
+    result = llm.create_chat_completion(
+        messages=[
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": user_message},
+        ],
+        max_tokens=max_tokens,
+    )
+    return result["choices"][0]["message"]["content"].strip()
