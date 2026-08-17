@@ -12,7 +12,14 @@ from chunking import chunk_document
 from embeddings import embed_query, embed_texts
 from ingest import load_folder
 from llm import DEFAULT_MODEL_PATH, generate_answer
+from rerank import rerank
 from retrieve import VectorIndex
+
+# How many chunks the initial cosine search retrieves before re-ranking
+# narrows that down to top_k. Wider than top_k on purpose - re-ranking can
+# only promote a chunk that cosine search already pulled into this
+# candidate set, so it needs more raw material than the final answer uses.
+RERANK_CANDIDATES = 8
 
 # Below this top-retrieved-chunk cosine score, skip generation entirely and
 # abstain instead. Chosen by eval_retrieval_gate.py's threshold sweep against
@@ -55,22 +62,38 @@ def answer_question(
     question: str,
     top_k: int = 4,
     model_path: Path = DEFAULT_MODEL_PATH,
+    use_rerank: bool = True,
 ) -> dict:
     """
-    Retrieve the top_k chunks most relevant to `question` and generate an
-    answer grounded in them. Returns {"answer": str, "sources": list[dict]}
-    - sources are the retrieved chunks (with their similarity score), so
-    the answer can be checked against exactly what the model was given.
+    Retrieve the chunks most relevant to `question` and generate an answer
+    grounded in them. Returns {"answer": str, "sources": list[dict]} -
+    sources are the chunks actually handed to the model (with their
+    similarity score), so the answer can be checked against exactly what
+    it was given.
 
     If the top retrieved score is below NO_ANSWER_THRESHOLD, generation is
     skipped and the answer is a fixed "I don't know" message instead -
-    see NO_ANSWER_THRESHOLD's docstring for why this gate exists.
+    see NO_ANSWER_THRESHOLD's docstring for why this gate exists. This
+    check runs against the initial cosine search result, before
+    re-ranking, since that's what NO_ANSWER_THRESHOLD was calibrated
+    against.
+
+    When use_rerank is True (the default), RERANK_CANDIDATES chunks are
+    retrieved by cosine search and then narrowed to top_k by a cross-
+    encoder pass (rerank.rerank) - more accurate than cosine search alone
+    at picking the single most relevant chunk out of a candidate set, at
+    the cost of one extra small-model pass per question. Set False to
+    skip that pass and use the raw cosine ranking (e.g. on constrained
+    hardware, or to reproduce pre-rerank behavior).
     """
     query_vector = embed_query(question)
-    retrieved = index.search(query_vector, top_k=top_k)
+    candidate_k = max(top_k, RERANK_CANDIDATES) if use_rerank else top_k
+    candidates = index.search(query_vector, top_k=candidate_k)
 
-    if not retrieved or retrieved[0]["score"] < NO_ANSWER_THRESHOLD:
-        return {"answer": NO_ANSWER_MESSAGE, "sources": retrieved}
+    if not candidates or candidates[0]["score"] < NO_ANSWER_THRESHOLD:
+        return {"answer": NO_ANSWER_MESSAGE, "sources": candidates}
+
+    retrieved = rerank(question, candidates, top_k=top_k) if use_rerank else candidates[:top_k]
 
     answer = generate_answer(question, retrieved, model_path=model_path)
     return {"answer": answer, "sources": retrieved}

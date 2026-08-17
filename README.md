@@ -29,6 +29,9 @@ your documents (.txt/.md/.pdf)
   retrieve.py                   (hand-rolled cosine-similarity search -
         |                        no vector-DB dependency)
         v
+  rerank.py                     (cross-encoder re-ranks the candidates
+        |                        cosine search pulled back)
+        v
   llm.py                        (llama-cpp-python, local GGUF model)
         |
         v
@@ -65,9 +68,11 @@ mkdir models
 move path\to\downloaded-model.gguf models\model.gguf
 ```
 
-The embedding model (`all-MiniLM-L6-v2`, ~80MB) downloads automatically
-on first run via sentence-transformers - no manual step needed for that
-one.
+The embedding model (`all-MiniLM-L6-v2`, ~80MB) and the re-ranker
+(`cross-encoder/ms-marco-MiniLM-L-6-v2`, ~80MB) both download
+automatically on first run via sentence-transformers - no manual step
+needed for either. Pass `--no-rerank` to `run.py` to skip the re-ranker
+and its download entirely.
 
 ## Usage
 
@@ -142,6 +147,17 @@ Sources:
   python eval_retrieval_recall.py
   ```
 
+- **A cross-encoder re-ranks retrieved chunks before generation.**
+  Cosine search embeds the query and each chunk independently, so it
+  can miss the difference between a chunk that's topically similar and
+  one that actually answers the question (see `eval/recall_docs/` -
+  documents that deliberately share vocabulary make this failure mode
+  concrete). `rerank.py` re-scores the top `RERANK_CANDIDATES` cosine
+  results with a small cross-encoder before narrowing to the final
+  `top_k` handed to the LLM. Benchmarked at well under a second for 8
+  candidates once the model is loaded, so it doesn't meaningfully add to
+  per-question latency - pass `--no-rerank` to `run.py` to disable it.
+
 ## Testing
 
 ```bash
@@ -176,5 +192,4 @@ pytest -v        # tests
 
 ## Roadmap
 
-- Re-ranking retrieved chunks before generation.
 - OCR step for scanned/image-only PDFs.

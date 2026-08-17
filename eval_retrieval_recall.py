@@ -23,7 +23,10 @@ Sweeps a few chunk_size/overlap configs and reports recall@k and mean
 reciprocal rank (MRR) per config - a real answer to the chunk-size/overlap
 tradeoff called out in the README's Limitations section, in the same
 spirit as this author's other projects' hyperparameter comparison scripts
-(e.g. emotisense's model-comparison tables).
+(e.g. emotisense's model-comparison tables). For each config it also
+reports the same metrics after cross-encoder re-ranking (rerank.py), so
+the "does re-ranking actually help" claim in the README has a number
+behind it too, not just a latency benchmark.
 
 Not a pass/fail test - a measurement script. Run it directly:
 
@@ -33,7 +36,8 @@ Not a pass/fail test - a measurement script. Run it directly:
 from pathlib import Path
 
 from embeddings import embed_query
-from rag import build_index
+from rag import RERANK_CANDIDATES, build_index
+from rerank import rerank
 
 DOCS_PATH = Path(__file__).parent / "eval" / "recall_docs"
 
@@ -79,31 +83,36 @@ def _rank_of_first_correct(results: list[dict], expected_source: str) -> int | N
     return None
 
 
+def _report(label: str, ranks: list[int | None]) -> None:
+    n = len(ranks)
+    recall_at = {k: sum(1 for r in ranks if r is not None and r <= k) / n for k in (1, 2, 4)}
+    mrr = sum((1 / r) if r is not None else 0.0 for r in ranks) / n
+    misses = sum(1 for r in ranks if r is None)
+    print(
+        f"  {label}: recall@1={recall_at[1]:.2f}  recall@2={recall_at[2]:.2f}  "
+        f"recall@4={recall_at[4]:.2f}  MRR={mrr:.2f}  misses (not in top {MAX_K})={misses}/{n}"
+    )
+
+
 def main() -> None:
     print(f"Evaluating {len(EVAL_SET)} questions against {DOCS_PATH}\n")
 
     for label, chunk_size, overlap in CONFIGS:
         index = build_index(DOCS_PATH, chunk_size=chunk_size, overlap=overlap)
-        ranks: list[int | None] = []
+        cosine_ranks: list[int | None] = []
+        reranked_ranks: list[int | None] = []
 
         for question, expected_source in EVAL_SET:
             query_vector = embed_query(question)
-            results = index.search(query_vector, top_k=MAX_K)
-            ranks.append(_rank_of_first_correct(results, expected_source))
+            candidates = index.search(query_vector, top_k=max(RERANK_CANDIDATES, MAX_K))
+            cosine_ranks.append(_rank_of_first_correct(candidates[:MAX_K], expected_source))
 
-        n = len(ranks)
-        recall_at = {
-            k: sum(1 for r in ranks if r is not None and r <= k) / n for k in (1, 2, 4)
-        }
-        mrr = sum((1 / r) if r is not None else 0.0 for r in ranks) / n
-        misses = sum(1 for r in ranks if r is None)
+            reranked = rerank(question, candidates, top_k=MAX_K)
+            reranked_ranks.append(_rank_of_first_correct(reranked, expected_source))
 
         print(f"{label}: {len(index)} chunks")
-        print(
-            f"  recall@1={recall_at[1]:.2f}  recall@2={recall_at[2]:.2f}  "
-            f"recall@4={recall_at[4]:.2f}  MRR={mrr:.2f}  "
-            f"misses (not in top {MAX_K})={misses}/{n}"
-        )
+        _report("cosine only  ", cosine_ranks)
+        _report("+ re-ranking ", reranked_ranks)
         print()
 
 

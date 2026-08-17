@@ -30,6 +30,12 @@ def main() -> None:
         default=str(DEFAULT_MODEL_PATH),
         help="Path to a local GGUF model file (default: %(default)s - see README 'Setup')",
     )
+    parser.add_argument(
+        "--no-rerank",
+        action="store_true",
+        help="Skip cross-encoder re-ranking and use raw cosine-similarity order (faster first run, "
+        "since it skips downloading the re-ranker model; see README 'Design choices worth knowing')",
+    )
     args = parser.parse_args()
 
     docs_path = Path(args.docs)
@@ -51,7 +57,9 @@ def main() -> None:
             continue
 
         try:
-            result = answer_question(index, question, top_k=args.top_k, model_path=Path(args.model))
+            result = answer_question(
+                index, question, top_k=args.top_k, model_path=Path(args.model), use_rerank=not args.no_rerank
+            )
         except ModelNotFoundError as exc:
             print(f"\n{exc}\n")
             continue
