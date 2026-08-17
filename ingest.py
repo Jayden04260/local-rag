@@ -2,8 +2,9 @@
 ingest.py
 
 Loads documents from a folder into plain text, ready for chunking.
-Supports .txt/.md (read directly) and .pdf (via pypdf). Anything else in
-the folder is skipped rather than raising, so a stray non-document file
+Supports .txt/.md (read directly) and .pdf (via pypdf, with an optional
+OCR fallback for scanned pages - see _ocr_page). Anything else in the
+folder is skipped rather than raising, so a stray non-document file
 doesn't take the whole ingestion run down.
 """
 
@@ -12,11 +13,46 @@ from pathlib import Path
 _TEXT_EXTENSIONS = {".txt", ".md"}
 
 
+def _ocr_page(page) -> str:
+    """
+    OCR fallback for a PDF page with no extractable text - typically a
+    scanned/image-only page, where the page is really just one big
+    embedded image rather than encoded text. Runs Tesseract (via
+    pytesseract) over each image embedded in the page and joins the
+    results.
+
+    pytesseract/Pillow are an optional extra (requirements-ocr.txt), not
+    a base dependency - see README "Optional: OCR for scanned PDFs" for
+    why. If they aren't installed, or the Tesseract binary itself isn't
+    on PATH, this returns "" instead of raising, so a scanned PDF
+    degrades to the same "no usable text" behavior as before rather than
+    crashing the whole ingest run over one page.
+    """
+    try:
+        import pytesseract
+    except ImportError:
+        return ""
+
+    texts = []
+    for image_file in page.images:
+        try:
+            texts.append(pytesseract.image_to_string(image_file.image))
+        except Exception:
+            continue
+    return "\n".join(t for t in texts if t.strip())
+
+
 def _load_pdf(path: Path) -> str:
     from pypdf import PdfReader
 
     reader = PdfReader(str(path))
-    return "\n".join(page.extract_text() or "" for page in reader.pages)
+    pages = []
+    for page in reader.pages:
+        text = page.extract_text() or ""
+        if not text.strip():
+            text = _ocr_page(page)
+        pages.append(text)
+    return "\n".join(pages)
 
 
 def load_document(path: Path) -> str:

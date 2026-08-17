@@ -1,6 +1,9 @@
+import sys
+import types
+
 import pytest
 
-from ingest import load_document, load_folder
+from ingest import _ocr_page, load_document, load_folder
 
 
 def test_load_document_reads_txt(tmp_path):
@@ -61,3 +64,52 @@ def test_load_folder_skips_hidden_directories(tmp_path):
 
 def test_load_folder_empty_folder_returns_empty_list(tmp_path):
     assert load_folder(tmp_path) == []
+
+
+class _FakeImageFile:
+    def __init__(self, image):
+        self.image = image
+
+
+class _FakePage:
+    def __init__(self, images):
+        self.images = images
+
+
+def test_ocr_page_runs_pytesseract_on_each_embedded_image(monkeypatch):
+    fake_pytesseract = types.SimpleNamespace(image_to_string=lambda image: f"text from {image}")
+    monkeypatch.setitem(sys.modules, "pytesseract", fake_pytesseract)
+
+    page = _FakePage([_FakeImageFile("img1"), _FakeImageFile("img2")])
+    assert _ocr_page(page) == "text from img1\ntext from img2"
+
+
+def test_ocr_page_skips_images_that_fail_to_ocr(monkeypatch):
+    def image_to_string(image):
+        if image == "bad":
+            raise ValueError("corrupt image")
+        return f"text from {image}"
+
+    fake_pytesseract = types.SimpleNamespace(image_to_string=image_to_string)
+    monkeypatch.setitem(sys.modules, "pytesseract", fake_pytesseract)
+
+    page = _FakePage([_FakeImageFile("good"), _FakeImageFile("bad")])
+    assert _ocr_page(page) == "text from good"
+
+
+def test_ocr_page_returns_empty_string_when_pytesseract_not_installed(monkeypatch):
+    monkeypatch.setitem(sys.modules, "pytesseract", None)
+    page = _FakePage([_FakeImageFile("img1")])
+    assert _ocr_page(page) == ""
+
+
+def test_load_document_pdf_with_no_text_and_no_images_returns_empty_string(tmp_path):
+    from pypdf import PdfWriter
+
+    path = tmp_path / "blank.pdf"
+    writer = PdfWriter()
+    writer.add_blank_page(width=200, height=200)
+    with open(path, "wb") as f:
+        writer.write(f)
+
+    assert load_document(path) == ""

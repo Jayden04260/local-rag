@@ -74,6 +74,29 @@ automatically on first run via sentence-transformers - no manual step
 needed for either. Pass `--no-rerank` to `run.py` to skip the re-ranker
 and its download entirely.
 
+### Optional: OCR for scanned PDFs
+
+By default, a scanned or image-only PDF page produces no usable text -
+there's nothing to extract, since the page is really just one embedded
+image rather than encoded text. OCR support is an opt-in extra, not a
+base dependency, because it needs the Tesseract OCR binary installed
+system-wide - not something pip can install for you:
+
+```bash
+pip install -r requirements-ocr.txt
+```
+
+- Windows: install via the [UB-Mannheim Tesseract
+  build](https://github.com/UB-Mannheim/tesseract/wiki) and make sure
+  `tesseract.exe` is on your `PATH` (or set
+  `pytesseract.pytesseract.tesseract_cmd` to its full path before
+  running).
+- macOS: `brew install tesseract`
+- Linux: `apt install tesseract-ocr` (or your distro's equivalent)
+
+Without this extra installed, PDF ingestion works exactly as before -
+scanned pages are silently skipped rather than the run failing.
+
 ## Usage
 
 ```bash
@@ -157,6 +180,10 @@ Sources:
   `top_k` handed to the LLM. Benchmarked at well under a second for 8
   candidates once the model is loaded, so it doesn't meaningfully add to
   per-question latency - pass `--no-rerank` to `run.py` to disable it.
+  `eval_retrieval_recall.py` reports recall/MRR before and after
+  re-ranking for each chunk-size config, not just the latency number -
+  on `eval/recall_docs/` it recovers the recall@1 dip that smaller
+  chunk sizes introduce (0.92 -> 1.00).
 
 ## Testing
 
@@ -187,9 +214,7 @@ pytest -v        # tests
   not re-validated against your own documents, which may behave
   differently at a larger scale or a more ambiguous/overlapping topic
   mix.
-- PDF text extraction (`pypdf`) doesn't handle scanned/image-only PDFs -
-  no OCR step.
-
-## Roadmap
-
-- OCR step for scanned/image-only PDFs.
+- PDF text extraction (`pypdf`) doesn't handle scanned/image-only PDFs
+  by default - OCR is an opt-in extra (`requirements-ocr.txt`) that
+  needs the Tesseract binary installed system-wide, see "Optional: OCR
+  for scanned PDFs" above.
