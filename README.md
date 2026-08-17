@@ -1,0 +1,146 @@
+# Local RAG
+
+![Tests](https://github.com/Jayden04260/local-rag/actions/workflows/tests.yml/badge.svg)
+
+Chat with a folder of your own documents (PDF/Markdown/text), fully
+locally - no API key, no cloud LLM call, nothing leaves your machine.
+Every answer cites which document chunk it came from, so you can check
+it against the source instead of trusting it on faith.
+
+## Why
+
+Most "chat with your documents" demos call a hosted LLM API, which means
+your documents' content gets sent to a third party on every question.
+This runs the whole pipeline - embeddings and generation both - in-
+process on your own machine.
+
+## How it works
+
+```
+your documents (.txt/.md/.pdf)
+        |
+        v
+  ingest.py -> chunking.py      (load + split into overlapping,
+        |                        sentence-aware chunks)
+        v
+  embeddings.py                 (sentence-transformers, local model)
+        |
+        v
+  retrieve.py                   (hand-rolled cosine-similarity search -
+        |                        no vector-DB dependency)
+        v
+  llm.py                        (llama-cpp-python, local GGUF model)
+        |
+        v
+  answer + cited source chunks
+```
+
+## Setup
+
+```bash
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+```
+
+Requires Python 3.10-3.12 (llama-cpp-python's prebuilt wheels don't
+reliably cover the newest Python release yet - 3.11 is what this was
+built and tested against).
+
+### Download a model
+
+This project doesn't ship a model - GGUF files are large (1-2GB+) and
+not this repo's to redistribute. Download one and put it at
+`models/model.gguf`:
+
+- [Qwen2.5-1.5B-Instruct-GGUF](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF)
+  (`qwen2.5-1.5b-instruct-q4_k_m.gguf`, ~1GB) - fast, good quality/size
+  tradeoff for CPU, recommended default
+- [Phi-3-mini-4k-instruct-GGUF](https://huggingface.co/microsoft/Phi-3-mini-4k-instruct-gguf)
+  (~2.3GB) - larger, more capable, slower per answer on CPU
+
+```bash
+# after downloading, rename/move it into place:
+mkdir models
+move path\to\downloaded-model.gguf models\model.gguf
+```
+
+The embedding model (`all-MiniLM-L6-v2`, ~80MB) downloads automatically
+on first run via sentence-transformers - no manual step needed for that
+one.
+
+## Usage
+
+```bash
+python run.py --docs path\to\your\documents
+```
+
+- Indexes every `.txt`/`.md`/`.pdf` file in that folder (non-recursive)
+- Drops you into an interactive loop - ask a question, get an answer
+  plus the source chunks it was grounded in, type `quit` to exit
+
+```
+> What's the refund policy?
+Refunds are available within 30 days of purchase, provided the item is
+unused and in its original packaging.
+
+Sources:
+  [2] refund-policy.pdf (score: 0.81)
+  [0] terms-of-service.md (score: 0.64)
+```
+
+## Design choices worth knowing
+
+- **No vector-DB dependency.** At the scale this is meant for - a folder
+  of personal documents, not a web-scale corpus - a plain numpy cosine-
+  similarity search (`retrieve.py`) is fast enough and has no server to
+  run. Swapping in FAISS/Chroma later would be a contained change if the
+  corpus ever outgrows this.
+- **Sentence-aware chunking with overlap**, not a fixed character cut -
+  a chunk boundary landing mid-sentence would hand the LLM a fragment
+  with no clear meaning. Overlap means a fact split across two sentences
+  near a boundary is still fully present in at least one chunk.
+- **Citations are mandatory, not optional.** The prompt template forces
+  every context chunk to be labelled by its source, and the LLM is
+  instructed to say it doesn't know rather than guess when the context
+  doesn't contain the answer - the failure mode most "chat with your
+  data" demos skip.
+
+## Testing
+
+```bash
+pip install -r requirements-dev.txt
+pytest -v
+```
+
+Tests cover the pure-logic pieces (chunking, retrieval scoring) that
+don't require a downloaded LLM - the same philosophy as this author's
+other local-first projects: fast, no model download needed, runs in CI.
+
+## Development
+
+```bash
+pip install -r requirements-dev.txt
+ruff check .     # lint
+pytest -v        # tests
+```
+
+## Limitations
+
+- CPU inference on a small quantized model is not fast - expect several
+  seconds per answer, not instant.
+- Retrieval quality depends entirely on chunk size/overlap and the
+  embedding model's fit for your documents' domain - no retrieval-
+  quality evaluation harness exists yet (see Roadmap).
+- Non-recursive folder scanning - subfolders aren't indexed.
+- PDF text extraction (`pypdf`) doesn't handle scanned/image-only PDFs -
+  no OCR step.
+
+## Roadmap
+
+- Retrieval-quality eval: a hand-labelled set of Q&A pairs against a
+  test document set, measuring recall@k - the piece that would turn
+  this from "a working pipeline" into "a measured one," in the same
+  spirit as this author's other projects' model-comparison work.
+- Re-ranking retrieved chunks before generation.
+- Recursive folder scanning.

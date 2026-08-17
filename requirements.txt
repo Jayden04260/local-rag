@@ -1,0 +1,4 @@
+numpy>=1.24
+sentence-transformers>=3.0.0
+llama-cpp-python>=0.2.90
+pypdf>=4.0.0

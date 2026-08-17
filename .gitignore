@@ -1,0 +1,13 @@
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# GGUF model files are large (GBs) and not this project's to redistribute -
+# see README "Setup" for the download link.
+models/*.gguf
+
+# Sample/personal documents you point --docs at aren't part of the repo.
+docs/
