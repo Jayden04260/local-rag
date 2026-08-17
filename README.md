@@ -83,7 +83,8 @@ your files there and double-click again. To launch it from the Desktop
 or Start Menu, make a shortcut pointing at `run.bat` with "Start in" set
 to this folder.
 
-- Indexes every `.txt`/`.md`/`.pdf` file in that folder (non-recursive)
+- Indexes every `.txt`/`.md`/`.pdf` file in that folder, including
+  subfolders (hidden folders like `.git`/`.venv` are skipped)
 - Drops you into an interactive loop - ask a question, get an answer
   plus the source chunks it was grounded in, type `quit` to exit
 
@@ -170,12 +171,10 @@ pytest -v        # tests
   not re-validated against your own documents, which may behave
   differently at a larger scale or a more ambiguous/overlapping topic
   mix.
-- Non-recursive folder scanning - subfolders aren't indexed.
 - PDF text extraction (`pypdf`) doesn't handle scanned/image-only PDFs -
   no OCR step.
 
 ## Roadmap
 
 - Re-ranking retrieved chunks before generation.
-- Recursive folder scanning.
 - OCR step for scanned/image-only PDFs.

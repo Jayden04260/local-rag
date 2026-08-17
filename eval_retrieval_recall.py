@@ -8,14 +8,22 @@ answerable/unanswerable abstain decision - a system could get every abstain
 decision right while still ranking the correct chunk 3rd instead of 1st,
 which this script is what would catch.
 
-At the default chunk settings, each file in eval/sample_docs/ is short
-enough to become exactly one chunk, which makes ranking close to trivial
-(3 candidates total) and says nothing about the chunk-size/overlap tradeoff
-called out in the README's Limitations section. So this sweeps a few
-chunk_size/overlap configs, forcing each document into multiple smaller
-chunks, and reports recall@k and mean reciprocal rank (MRR) per config -
-in the same spirit as this author's other projects' hyperparameter
-comparison scripts (e.g. emotisense's model-comparison tables).
+Uses its own corpus, eval/recall_docs/ - a small set of support-policy
+documents (refunds, shipping, warranty, billing) written to deliberately
+overlap in vocabulary: shipping-policy.txt talks about refunds too,
+warranty-policy.txt explicitly contrasts itself with a refund, and "store
+credit" shows up in both refund-policy.txt and account-billing.txt. That
+overlap is the point - eval/gate_docs/ (used by eval_retrieval_gate.py) is
+three topically distinct documents about the tool itself, which made an
+earlier version of this script trivially saturate at recall@1=1.00
+regardless of chunk size. Real documents aren't that tidy, and a
+retrieval eval that can't fail isn't measuring anything.
+
+Sweeps a few chunk_size/overlap configs and reports recall@k and mean
+reciprocal rank (MRR) per config - a real answer to the chunk-size/overlap
+tradeoff called out in the README's Limitations section, in the same
+spirit as this author's other projects' hyperparameter comparison scripts
+(e.g. emotisense's model-comparison tables).
 
 Not a pass/fail test - a measurement script. Run it directly:
 
@@ -27,29 +35,32 @@ from pathlib import Path
 from embeddings import embed_query
 from rag import build_index
 
-DOCS_PATH = Path(__file__).parent / "eval" / "sample_docs"
+DOCS_PATH = Path(__file__).parent / "eval" / "recall_docs"
 
 # (question, expected_source) - hand-labelled against the actual contents
-# of eval/sample_docs/, reusing the answerable half of
-# eval_retrieval_gate.py's EVAL_SET (that script already established these
-# questions are genuinely answerable from this corpus; this one adds which
-# specific document the answer lives in).
+# of eval/recall_docs/. Several questions are deliberately adjacent to a
+# distractor document that shares vocabulary with the correct one (e.g.
+# question 6 mentions "refund" but the answer lives in shipping-policy.txt,
+# not refund-policy.txt) - that's what makes ranking non-trivial.
 EVAL_SET = [
-    ("What formats does this tool support?", "about-this-tool.txt"),
-    ("How does it keep my data private?", "about-this-tool.txt"),
-    ("What does it use for retrieval?", "about-this-tool.txt"),
-    ("How do I install this tool?", "setup.txt"),
-    ("What Python version is required?", "setup.txt"),
-    ("Where do I put the downloaded model file?", "setup.txt"),
-    ("Does it support scanned PDF files?", "limitations.txt"),
-    ("Does it scan subfolders for documents?", "limitations.txt"),
-    ("Is inference fast on CPU?", "limitations.txt"),
+    ("How many days do I have to return an unused item for a refund?", "refund-policy.txt"),
+    ("What happens if my order arrives damaged?", "refund-policy.txt"),
+    ("Is store credit an option instead of a cash refund?", "refund-policy.txt"),
+    ("How much does standard shipping cost?", "shipping-policy.txt"),
+    ("Who pays customs duties on international orders?", "shipping-policy.txt"),
+    ("Can I get a refund for a shipping delay caused by bad weather?", "shipping-policy.txt"),
+    ("What does the product warranty cover?", "warranty-policy.txt"),
+    ("Can I extend my warranty after I've already bought the product?", "warranty-policy.txt"),
+    ("What's the difference between a warranty claim and a refund?", "warranty-policy.txt"),
+    ("How do I report an unrecognized charge on my account?", "account-billing.txt"),
+    ("When does a subscription renewal charge go through if I cancel late?", "account-billing.txt"),
+    ("Can I withdraw my store credit balance as cash?", "account-billing.txt"),
 ]
 
 # (chunk_size, overlap) configs to compare. DEFAULT is what the tool
 # actually ships with (chunking.DEFAULT_CHUNK_SIZE/DEFAULT_OVERLAP); the
-# others are deliberately small enough to split these short documents into
-# multiple chunks each, so ranking has more than 3 candidates to work with.
+# others are deliberately smaller, splitting these ~800-1000 char documents
+# into multiple focused chunks instead of one chunk per document.
 CONFIGS = [
     ("default (800/150)", None, None),
     ("medium (300/50)", 300, 50),
@@ -94,14 +105,6 @@ def main() -> None:
             f"misses (not in top {MAX_K})={misses}/{n}"
         )
         print()
-
-    print(
-        "Note: expect 1.00 across the board here - eval/sample_docs/ is three\n"
-        "topically distinct documents, so ranking is close to saturated at any\n"
-        "chunk size. The value of this harness isn't this particular result;\n"
-        "it's having a recall@k regression check in place before the corpus or\n"
-        "question set grows to something where chunk size actually matters."
-    )
 
 
 if __name__ == "__main__":

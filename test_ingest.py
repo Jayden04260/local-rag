@@ -38,7 +38,7 @@ def test_load_folder_skips_empty_files(tmp_path):
     assert docs == [("real.txt", "real content")]
 
 
-def test_load_folder_is_sorted_and_non_recursive(tmp_path):
+def test_load_folder_is_sorted_and_recursive(tmp_path):
     (tmp_path / "b.txt").write_text("b", encoding="utf-8")
     (tmp_path / "a.txt").write_text("a", encoding="utf-8")
     subdir = tmp_path / "sub"
@@ -46,7 +46,17 @@ def test_load_folder_is_sorted_and_non_recursive(tmp_path):
     (subdir / "c.txt").write_text("c", encoding="utf-8")
 
     docs = load_folder(tmp_path)
-    assert docs == [("a.txt", "a"), ("b.txt", "b")]
+    assert docs == [("a.txt", "a"), ("b.txt", "b"), ("sub/c.txt", "c")]
+
+
+def test_load_folder_skips_hidden_directories(tmp_path):
+    (tmp_path / "a.txt").write_text("a", encoding="utf-8")
+    hidden = tmp_path / ".git"
+    hidden.mkdir()
+    (hidden / "config.txt").write_text("should not be indexed", encoding="utf-8")
+
+    docs = load_folder(tmp_path)
+    assert docs == [("a.txt", "a")]
 
 
 def test_load_folder_empty_folder_returns_empty_list(tmp_path):

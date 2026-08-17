@@ -1,0 +1,5 @@
+Payment methods accepted include major credit cards, PayPal, and store credit. Billing disputes or unrecognized charges should be reported to support within 60 days of the charge; verified billing errors are corrected with a full adjustment to the original payment method, separate from the standard refund process used for returned items.
+
+Subscription plans renew automatically each billing cycle unless cancelled at least 3 days before the renewal date. Cancelling after that point still lets that cycle's renewal charge go through, but no further charges occur afterward.
+
+Account credit balances, whether from store credit refunds or promotional credits, do not expire and can be applied to future orders at checkout, but cannot be withdrawn or transferred as cash.

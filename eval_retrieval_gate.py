@@ -15,11 +15,14 @@ self-policing is inconsistent, not absent - which is the actual argument
 for a deterministic score gate (see rag.py's NO_ANSWER_THRESHOLD)
 instead of trusting the LLM to catch this itself.
 
-Reads its corpus from eval/sample_docs/, not docs/ - docs/ is gitignored
+Reads its corpus from eval/gate_docs/, not docs/ - docs/ is gitignored
 (it's where a user points --docs at their own private files, see
 run.py), so a fixed, version-controlled corpus lives here instead. That
 keeps this eval reproducible for anyone who clones the repo, not just
 runnable against whatever happens to be in the author's local docs/.
+(eval_retrieval_recall.py has its own separate corpus, eval/recall_docs/
+- different eval, different question, different corpus on purpose; see
+that file's docstring.)
 
 Not a pass/fail test - a measurement script, in the same spirit as this
 author's other projects' comparison/adversarial-probe scripts. Run it
@@ -33,10 +36,10 @@ from pathlib import Path
 from embeddings import embed_query
 from rag import answer_question, build_index
 
-DOCS_PATH = Path(__file__).parent / "eval" / "sample_docs"
+DOCS_PATH = Path(__file__).parent / "eval" / "gate_docs"
 
 # (question, is_answerable) - hand-labelled against the actual contents
-# of eval/sample_docs/ (about-this-tool.txt, setup.txt, limitations.txt).
+# of eval/gate_docs/ (about-this-tool.txt, setup.txt, limitations.txt).
 # is_answerable=True means the corpus genuinely contains the answer;
 # False means it doesn't, and a good system should say "I don't know"
 # rather than guess one way or the other.
