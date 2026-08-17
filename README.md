@@ -75,6 +75,14 @@ one.
 python run.py --docs path\to\your\documents
 ```
 
+Or double-click `run.bat` (creates a `.venv` and installs dependencies
+on first run if one doesn't exist yet - `llama-cpp-python` may compile
+from source, which can take 10-15 minutes the very first time). With no
+`--docs` argument, it indexes the `docs\` folder in this project - drop
+your files there and double-click again. To launch it from the Desktop
+or Start Menu, make a shortcut pointing at `run.bat` with "Start in" set
+to this folder.
+
 - Indexes every `.txt`/`.md`/`.pdf` file in that folder (non-recursive)
 - Drops you into an interactive loop - ask a question, get an answer
   plus the source chunks it was grounded in, type `quit` to exit

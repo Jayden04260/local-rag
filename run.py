@@ -19,7 +19,9 @@ from rag import answer_question, build_index
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Chat with a folder of local documents.")
-    parser.add_argument("--docs", required=True, help="Folder of .txt/.md/.pdf files to index")
+    parser.add_argument(
+        "--docs", default="docs", help="Folder of .txt/.md/.pdf files to index (default: %(default)s)"
+    )
     parser.add_argument(
         "--top-k", type=int, default=4, help="Number of chunks to retrieve per question (default: %(default)s)"
     )
@@ -30,8 +32,15 @@ def main() -> None:
     )
     args = parser.parse_args()
 
+    docs_path = Path(args.docs)
+    docs_path.mkdir(parents=True, exist_ok=True)
+
     print(f"Indexing documents in {args.docs} ...")
-    index = build_index(Path(args.docs))
+    try:
+        index = build_index(docs_path)
+    except ValueError as exc:
+        print(f"\n{exc}\nDrop some .txt/.md/.pdf files in {docs_path.resolve()} and run again.")
+        return
     print(f"Indexed {len(index)} chunks. Ask a question, or type 'quit' to exit.\n")
 
     while True:
