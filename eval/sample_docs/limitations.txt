@@ -1,0 +1,7 @@
+CPU inference on a small quantized model is not fast. Expect several seconds per answer rather than an instant response.
+
+Retrieval quality depends entirely on chunk size, overlap, and how well the embedding model fits your documents' domain.
+
+Folder scanning is not recursive. Documents in subfolders are not indexed, only files directly inside the folder you point the tool at.
+
+PDF text extraction does not handle scanned or image-only PDFs. There is no OCR step, so a scanned document will produce no usable text.

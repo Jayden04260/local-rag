@@ -113,6 +113,22 @@ Sources:
   instructed to say it doesn't know rather than guess when the context
   doesn't contain the answer - the failure mode most "chat with your
   data" demos skip.
+- **A retrieval-score gate backs up the prompt, instead of trusting it
+  alone.** Manual testing found the LLM's self-policing inconsistent -
+  asked about something absent from the docs, it sometimes admitted it
+  didn't know and sometimes confidently hallucinated an answer. When the
+  top retrieved chunk scores below `NO_ANSWER_THRESHOLD` (`rag.py`),
+  generation is skipped entirely and the system abstains
+  deterministically instead of gambling on the prompt holding. The
+  threshold (0.25) isn't a guess - `eval_retrieval_gate.py` sweeps
+  candidate cutoffs against a hand-labelled set of answerable/
+  unanswerable questions and reports the correctly-classified count at
+  each one; see that file's docstring for the full writeup, including
+  the specific hallucination that prompted it.
+
+  ```bash
+  python eval_retrieval_gate.py
+  ```
 
 ## Testing
 
@@ -138,17 +154,20 @@ pytest -v        # tests
 - CPU inference on a small quantized model is not fast - expect several
   seconds per answer, not instant.
 - Retrieval quality depends entirely on chunk size/overlap and the
-  embedding model's fit for your documents' domain - no retrieval-
-  quality evaluation harness exists yet (see Roadmap).
+  embedding model's fit for your documents' domain. The
+  answerable/unanswerable classification gate is evaluated
+  (`eval_retrieval_gate.py`); ranking quality of the retrieved chunks
+  themselves - recall@k against a labelled Q&A set - is not yet (see
+  Roadmap).
 - Non-recursive folder scanning - subfolders aren't indexed.
 - PDF text extraction (`pypdf`) doesn't handle scanned/image-only PDFs -
   no OCR step.
 
 ## Roadmap
 
-- Retrieval-quality eval: a hand-labelled set of Q&A pairs against a
-  test document set, measuring recall@k - the piece that would turn
-  this from "a working pipeline" into "a measured one," in the same
-  spirit as this author's other projects' model-comparison work.
+- Retrieval-ranking eval: a hand-labelled set of Q&A pairs against a
+  test document set, measuring recall@k for the chunks actually
+  retrieved - distinct from `eval_retrieval_gate.py`, which measures
+  the answerable/unanswerable abstain decision, not ranking quality.
 - Re-ranking retrieved chunks before generation.
 - Recursive folder scanning.

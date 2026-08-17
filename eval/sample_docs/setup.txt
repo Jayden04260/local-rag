@@ -1,0 +1,5 @@
+Setup requires Python 3.10 to 3.12. Create a virtual environment, activate it, and run pip install -r requirements.txt. llama-cpp-python may build from source on Windows if no prebuilt wheel matches your Python version, which can take 10-15 minutes.
+
+This project does not ship a model file. GGUF model files are large, often over 1GB, and are not this repository's to redistribute. You need to download one yourself and place it at models/model.gguf. Qwen2.5-1.5B-Instruct is the recommended default for a good speed and quality tradeoff on CPU.
+
+The embedding model, all-MiniLM-L6-v2, downloads automatically the first time you run the tool. There is no manual step needed for the embedding model specifically.
